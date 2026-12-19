@@ -2,7 +2,7 @@
 // Hợp đồng các lệnh (kết quả in ra, câu lỗi, mã thoát): docs/contract.md.
 const { readData, writeData } = require('./store');
 const { today, addDays, daysBetween, formatDate } = require('./dates');
-const { findByCode, countAvailable, formatBookLine } = require('./helpers');
+const { findByCode, countAvailable, formatBookLine, normalizeQuery, normalizeText } = require('./helpers');
 
 const USAGE = [
   'Cách dùng:',
@@ -10,6 +10,7 @@ const USAGE = [
   '  node src/app.js borrow <mã sách> <mã bạn đọc>   tạo phiếu mượn, hạn trả sau 14 ngày',
   '  node src/app.js return <mã phiếu>               trả sách',
   '  node src/app.js overdue                         phiếu quá hạn chưa trả',
+  '  node src/app.js search <từ khóa>                tìm sách theo từ khóa trong tên sách',
 ];
 
 function nextLoanCode(loans) {
@@ -124,6 +125,23 @@ function cmdOverdue() {
   };
 }
 
+function cmdSearch(args) {
+  const query = normalizeQuery(args);
+  if (!query) {
+    return { code: 1, errors: ['Cách dùng: node src/app.js search <từ khóa>'] };
+  }
+
+  const needle = normalizeText(query);
+  const books = readData('books');
+  const loans = readData('loans');
+  const matches = books.filter(book => normalizeText(book.name).includes(needle));
+  if (matches.length === 0) {
+    return { code: 0, lines: ['Không có sách phù hợp'] };
+  }
+
+  return { code: 0, lines: matches.map(book => formatBookLine(book, loans)) };
+}
+
 // Chạy một lệnh. params: mảng chữ sau "node src/app.js", ví dụ ['borrow', 'S03', 'BD05'].
 // Trả { code: mã thoát, lines: các dòng in ra màn hình (console.log), errors: các dòng báo lỗi (console.error) }.
 function run(params) {
@@ -137,6 +155,8 @@ function run(params) {
       return cmdReturn(args);
     case 'overdue':
       return cmdOverdue();
+    case 'search':
+      return cmdSearch(args);
     default:
       return { code: 1, errors: USAGE };
   }
