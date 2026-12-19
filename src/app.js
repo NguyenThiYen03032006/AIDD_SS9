@@ -104,6 +104,26 @@ function cmdReturn(args) {
   return { code: 0, lines: [`Đã trả phiếu ${loan.code}: ${loan.book} của ${loan.reader}${suffix}`] };
 }
 
+function cmdOverdue() {
+  const loans = readData('loans');
+  const currentDate = today();
+  const overdue = loans
+    .filter(loan => loan.return_date === null && loan.due_date < currentDate)
+    .sort((a, b) => {
+      if (a.due_date !== b.due_date) return a.due_date < b.due_date ? -1 : 1;
+      return a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
+    });
+
+  if (overdue.length === 0) {
+    return { code: 0, lines: ['Không có phiếu quá hạn'] };
+  }
+
+  return {
+    code: 0,
+    lines: overdue.map(loan => `${loan.code} | ${loan.book} | ${loan.reader} | hạn ${formatDate(loan.due_date)} | trễ ${daysBetween(loan.due_date, currentDate)} ngày`),
+  };
+}
+
 // Chạy một lệnh. params: mảng chữ sau "node src/app.js", ví dụ ['borrow', 'S03', 'BD05'].
 // Trả { code: mã thoát, lines: các dòng in ra màn hình (console.log), errors: các dòng báo lỗi (console.error) }.
 function run(params) {
@@ -115,6 +135,8 @@ function run(params) {
       return cmdBorrow(args);
     case 'return':
       return cmdReturn(args);
+    case 'overdue':
+      return cmdOverdue();
     default:
       return { code: 1, errors: USAGE };
   }
